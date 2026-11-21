@@ -1,6 +1,22 @@
 {
   "issues": [
     {
+      "id": "2026-313",
+      "number": 313,
+      "date": "2026-11-21",
+      "title": "גיליון 313",
+      "pages": 56,
+      "page_width": 1238,
+      "page_height": 1800,
+      "path": "newspaper/2026/issue-313/",
+      "thumb": "newspaper/2026/issue-313/thumb.jpg",
+      "cover": "newspaper/2026/issue-313/cover.jpg",
+      "page_thumbs": true,
+      "sha256": "82c8ae0f5de2bb06e4c9f7dc93f155abd26508f70f67bdacd7893763637ebf73",
+      "cover_hash": "7d0b0303c8ff7a03",
+      "size_mb": 15.7
+    },
+    {
       "id": "2026-312",
       "number": 312,
       "date": "2026-11-14",
@@ -77,6 +93,6 @@
       "cover_hash": "62ff7e1c7f0b0001"
     }
   ],
-  "updated": "2026-11-14T23:19:35+02:00",
+  "updated": "2026-11-21T20:47:31+02:00",
   "newspaper_name": "עמנואל שלי"
 }

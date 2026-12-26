@@ -67,7 +67,12 @@ window.App = (() => {
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
+  let homeScroll = 0;   // where the reader was on the home page before opening an issue
+  const isHomeVisible = () => !$('home-view').classList.contains('hidden');
+  const isViewerVisible = () => !$('viewer-view').classList.contains('hidden');
+
   function showHome(push = true) {
+    const fromViewer = isViewerVisible();
     Viewer.close();
     if (push && getIssueFromUrl()) {
       const url = new URL(window.location.href);
@@ -76,10 +81,12 @@ window.App = (() => {
       history.pushState({}, '', url.pathname + url.search);
     }
     _showViewInternal('home');
+    if (fromViewer) window.scrollTo({ top: homeScroll, behavior: 'instant' });
     document.title = 'עמנואל שלי — העיתון של עמנואל';
   }
 
   function openIssue(issue, startPage, push = true) {
+    if (isHomeVisible()) homeScroll = window.scrollY;
     if (push) {
       const url = new URL(window.location.href);
       url.hash = '';

@@ -314,7 +314,8 @@ body.no-scroll { overflow: hidden; }
 .viewer-title { font-weight: 700; font-size: 1rem; }
 .page-indicator { color: #a9aec2; font-size: .8rem; }
 
-#flipbook-wrap { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 10px 0; }
+#flipbook-wrap { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 10px 0; touch-action: none; }
+#flipbook-wrap .stf__parent, #flipbook-wrap .stf__block { touch-action: none; }
 #flipbook { position: relative; margin: 0 auto; transition: transform .45s ease; }
 /* A closed book shows one page on one side of the spine — center it */
 #flipbook.fb-cover-front { transform: translateX(calc(var(--page-w) / 2)); }
@@ -380,11 +381,11 @@ body.no-scroll { overflow: hidden; }
 .zoom-bar { display: flex; justify-content: space-between; align-items: center; padding: .55rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, .08); flex-shrink: 0; }
 .zoom-ctrls { display: flex; align-items: center; gap: .5rem; }
 .zoom-level { color: #c9cde0; font-size: .85rem; min-width: 3.2em; text-align: center; }
-#zoom-scroll { flex: 1; overflow: auto; cursor: grab; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; }
+#zoom-scroll { flex: 1; overflow: auto; cursor: grab; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior: contain; }
 #zoom-scroll.dragging { cursor: grabbing; }
 #zoom-pages { display: flex; direction: rtl; gap: 4px; margin: 0 auto; padding: 12px; min-width: 100%; }
 #zoom-pages img { flex: 1 1 0; min-width: 0; height: auto; background: #fff; user-select: none; -webkit-user-drag: none; }
-@media (max-width: 800px) { #zoom-pages { flex-direction: column; } }
+@media (max-width: 800px) { #zoom-pages { flex-direction: column; } #zoom-pages img { flex: none; width: 100%; } }
 
 /* ── Toast ───────────────────────────────────────────────────────────────── */
 

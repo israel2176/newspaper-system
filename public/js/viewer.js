@@ -229,7 +229,8 @@ const Viewer = (() => {
 
   let zoomLevel = 1;
 
-  function openZoom(hebPages) {
+  // `at` (optional) = { fx, fy }: the spot on the page (0–1) to show in the middle
+  function openZoom(hebPages, level, at) {
     if (!currentIssue) return;
     const pages = hebPages && hebPages.length ? hebPages : visibleHebPages();
     if (!pages.length) return;
@@ -240,13 +241,26 @@ const Viewer = (() => {
       const img = document.createElement('img');
       img.src = pageUrl(heb);
       img.alt = `עמוד ${heb}`;
+      // Reserve the height up front so scrolling is right before the image loads
+      if (currentIssue.page_width && currentIssue.page_height) {
+        img.width  = currentIssue.page_width;
+        img.height = currentIssue.page_height;
+      }
       box.appendChild(img);
     });
     box.dataset.count = pages.length;
-    zoomLevel = 1;
+    // On a phone 100% is the size the page already has, so start enlarged
+    zoomLevel = level || (portrait ? 2 : 1);
     applyZoom();
     $('zoom-overlay').classList.remove('hidden');
-    $('zoom-scroll').scrollTo(0, 0);
+    const sc = $('zoom-scroll');
+    sc.scrollTo(0, 0);
+    if (at) {
+      const view = sc.getBoundingClientRect();
+      const img  = box.firstElementChild.getBoundingClientRect();
+      sc.scrollLeft += img.left + at.fx * img.width  - (view.left + view.width / 2);
+      sc.scrollTop  += img.top  + at.fy * img.height - (view.top + view.height / 2);
+    }
     document.body.classList.add('no-scroll');
   }
 
@@ -258,17 +272,24 @@ const Viewer = (() => {
 
   function setZoom(z, cx, cy) {
     const sc = $('zoom-scroll');
-    const old = zoomLevel;
+    const view = sc.getBoundingClientRect();
+    const x = cx ?? view.left + view.width / 2;
+    const y = cy ?? view.top + view.height / 2;
+    // Keep the point under the cursor in place. Measured on the page itself,
+    // because scrollLeft runs backwards (0 → negative) in a right-to-left page.
+    const imgs = [...$('zoom-pages').children];
+    const el = imgs.find((i) => {
+      const r = i.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    }) || $('zoom-pages');
+    const before = el.getBoundingClientRect();
+    const fx = (x - before.left) / before.width;
+    const fy = (y - before.top) / before.height;
     zoomLevel = Math.min(4, Math.max(1, z));
-    // keep the point under the cursor in place
-    const rect = sc.getBoundingClientRect();
-    const px = (cx ?? rect.left + rect.width / 2) - rect.left;
-    const py = (cy ?? rect.top + rect.height / 2) - rect.top;
-    const fx = (sc.scrollLeft + px) / old;
-    const fy = (sc.scrollTop + py) / old;
     applyZoom();
-    sc.scrollLeft = fx * zoomLevel - px;
-    sc.scrollTop  = fy * zoomLevel - py;
+    const after = el.getBoundingClientRect();
+    sc.scrollLeft += after.left + fx * after.width  - x;
+    sc.scrollTop  += after.top  + fy * after.height - y;
   }
 
   function closeZoom() {
@@ -380,6 +401,129 @@ const Viewer = (() => {
     else if (e.key === 'z' || e.key === 'Z' || e.key === '+') openZoom();
   });
 
+  // ── Touch: swipe to turn, double-tap / pinch to zoom ───────────────────────
+  // The library's own swipe is blocked by `disableFlipByClick`, so touches are
+  // handled here (capture phase) and never reach it. Mouse dragging still does.
+
+  const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const touchMid  = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+
+  // Page under a point → { heb, fx, fy }
+  function pageAt(x, y) {
+    const img = document.elementFromPoint(x, y)?.closest?.('.fb-page')?.querySelector('img');
+    if (!img) return null;
+    const r = img.getBoundingClientRect();
+    return { heb: Number(img.dataset.heb), fx: (x - r.left) / r.width, fy: (y - r.top) / r.height };
+  }
+  function zoomAt(x, y, level) {
+    const hit = pageAt(x, y);
+    openZoom(hit ? [hit.heb] : null, level, hit);
+  }
+
+  function initTouch(wrap) {
+    let start = null;     // single finger
+    let pinch = null;     // two fingers: { dist, level }
+    let lastTap = null;
+    const opts = { capture: true, passive: false };
+
+    wrap.addEventListener('touchstart', (e) => {
+      if (e.target.closest('button')) return;
+      e.stopPropagation();
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        start = { x: t.clientX, y: t.clientY };
+      } else {
+        start = null;
+        lastTap = null;
+        if (e.touches.length === 2) pinch = { dist: touchDist(e.touches), level: 0 };
+      }
+    }, opts);
+
+    wrap.addEventListener('touchmove', (e) => {
+      if (!start && !pinch) return;
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();
+      if (!pinch || e.touches.length !== 2) return;
+      const scale = touchDist(e.touches) / pinch.dist;
+      const [x, y] = touchMid(e.touches);
+      if (!pinch.level && scale > 1.1) {       // spreading two fingers opens the zoom…
+        zoomAt(x, y, 1);
+        pinch.level = 1;
+      }
+      if (pinch.level) setZoom(scale, x, y);   // …and keeps following them
+    }, opts);
+
+    wrap.addEventListener('touchend', (e) => {
+      if (!start && !pinch) return;
+      e.stopPropagation();
+      if (e.cancelable) e.preventDefault();    // no emulated mouse click afterwards
+      if (e.touches.length) return;
+      pinch = null;
+      if (!start) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+      start = null;
+      if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy)) {
+        lastTap = null;
+        if (dx > 0) next(); else prev();       // Hebrew: swipe right → next page
+        return;
+      }
+      if (Math.hypot(dx, dy) > 12) { lastTap = null; return; }
+      const now = Date.now();
+      if (lastTap && now - lastTap.time < 350
+          && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40) {
+        lastTap = null;
+        zoomAt(t.clientX, t.clientY, 2.5);
+      } else {
+        lastTap = { time: now, x: t.clientX, y: t.clientY };
+      }
+    }, opts);
+
+    wrap.addEventListener('touchcancel', () => { start = pinch = lastTap = null; }, opts);
+  }
+
+  // Pinch inside the zoom overlay (one finger scrolls natively)
+  function initZoomPinch(sc) {
+    let pinch = null;
+    sc.addEventListener('touchstart', (e) => {
+      pinch = e.touches.length === 2 ? { dist: touchDist(e.touches), level: zoomLevel } : null;
+    }, { passive: true });
+    sc.addEventListener('touchmove', (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      if (e.cancelable) e.preventDefault();
+      setZoom(pinch.level * touchDist(e.touches) / pinch.dist, ...touchMid(e.touches));
+    }, { passive: false });
+    sc.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinch = null; });
+  }
+
+  // ── Mouse wheel / trackpad: one page turn per scroll gesture ───────────────
+
+  function initWheel(wrap) {
+    let sum = 0, lastEvent = 0, lockedUntil = 0, coasting = false;
+    wrap.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.ctrlKey) { if (e.deltaY < 0) zoomAt(e.clientX, e.clientY, 1.5); return; }
+      const now = e.timeStamp;
+      const gap = now - lastEvent;
+      lastEvent = now;
+      if (gap > 120) coasting = false;          // a pause ends the trackpad's momentum
+      if (gap > 250) sum = 0;
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+      const notch = Math.abs(e.deltaY * unit) >= 99;   // a real mouse wheel has no momentum
+      if (now < lockedUntil || (coasting && !notch)) return;
+      // Down or left = forward in a Hebrew newspaper
+      sum += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? -e.deltaX : e.deltaY) * unit;
+      if (Math.abs(sum) < 50) return;
+      const forward = sum > 0;
+      sum = 0;
+      lockedUntil = now + 450;
+      coasting = true;
+      if ($(forward ? 'btn-nav-left' : 'btn-nav-right').disabled) return;
+      if (forward) next(); else prev();
+    }, { passive: false });
+  }
+
   // Rebuild only when the available area really changed (keeps the current page)
   let resizeTimer;
   function onResize() {
@@ -412,9 +556,12 @@ const Viewer = (() => {
 
     // Double-click / double-tap on a page → open that page zoomed
     $('flipbook-wrap').addEventListener('dblclick', (e) => {
-      const img = e.target.closest?.('.fb-page img');
-      openZoom(img ? [Number(img.dataset.heb)] : null);
+      if (e.target.closest?.('button')) return;   // fast clicks on the arrows
+      zoomAt(e.clientX, e.clientY);
     });
+    initTouch($('flipbook-wrap'));
+    initWheel($('flipbook-wrap'));
+    initZoomPinch($('zoom-scroll'));
 
     $('zoom-close').addEventListener('click', closeZoom);
     $('zoom-in').addEventListener('click', () => setZoom(zoomLevel + 0.5));

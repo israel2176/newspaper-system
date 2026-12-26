@@ -1,6 +1,38 @@
 {
   "issues": [
     {
+      "id": "2026-317",
+      "number": 317,
+      "date": "2026-12-20",
+      "title": "גיליון 317",
+      "pages": 40,
+      "page_width": 1238,
+      "page_height": 1800,
+      "path": "newspaper/2026/issue-317/",
+      "thumb": "newspaper/2026/issue-317/thumb.jpg",
+      "cover": "newspaper/2026/issue-317/cover.jpg",
+      "page_thumbs": true,
+      "sha256": "1a2183237b8677f08991520f6be7fa0fb854070ddc607f43d3c8be83a98fe81a",
+      "cover_hash": "01033b3b035f7a13",
+      "size_mb": 11.0
+    },
+    {
+      "id": "2026-316",
+      "number": 316,
+      "date": "2026-12-12",
+      "title": "גיליון 316",
+      "pages": 40,
+      "page_width": 1238,
+      "page_height": 1800,
+      "path": "newspaper/2026/issue-316/",
+      "thumb": "newspaper/2026/issue-316/thumb.jpg",
+      "cover": "newspaper/2026/issue-316/cover.jpg",
+      "page_thumbs": true,
+      "sha256": "128eae17ef7cb602025bf4a1ee13d5d9bf932c1faff063b99f5c52b4e2558c11",
+      "cover_hash": "0001c6c303ff7e53",
+      "size_mb": 12.1
+    },
+    {
       "id": "2026-315",
       "number": 315,
       "date": "2026-12-06",
@@ -125,6 +157,6 @@
       "cover_hash": "62ff7e1c7f0b0001"
     }
   ],
-  "updated": "2026-12-06T09:27:40+02:00",
+  "updated": "2026-12-27T00:33:42+02:00",
   "newspaper_name": "עמנואל שלי"
 }
